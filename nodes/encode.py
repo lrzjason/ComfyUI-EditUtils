@@ -368,7 +368,11 @@ class EditTextEncode_EditUtils:
                     scale_by = ori_longest_edge / max(1, max(scaled_width, scaled_height))
                 elif ref_resize_mode == "area":
                     total = int(ref_longest_edge * ref_longest_edge)
-                    scale_by = math.sqrt(total / (samples.shape[3] * samples.shape[2]))
+                    # scaled_width/height below are original / scale_by, so the
+                    # area scale factor must be sqrt(source_area / target_area).
+                    # The reciprocal here scaled area mode the wrong way (e.g. a
+                    # 1024-area target shrank a portrait reference).
+                    scale_by = math.sqrt((samples.shape[3] * samples.shape[2]) / total)
                 else:  # longest_edge
                     scale_by = ori_longest_edge / ref_longest_edge
                 if not is_minimax:

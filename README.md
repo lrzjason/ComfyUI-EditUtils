@@ -6,6 +6,7 @@ A collection of utility nodes for advanced image editing in ComfyUI, supporting 
 
 ## Update
 
+- **20261221 (v1.7.1)** Fixed **Qwen-Image 2.1** reference resizing. `ref_resize_mode=area` used an inverted scale factor, so a requested ~1MP (`1024²`) area could shrink a portrait reference instead of producing the target area; and the one-node encoder did not expose the resize mode, leaving all references on `longest_edge` (a reference whose longest side was already 1024 was not resampled, which can produce grainy edits). The **QwenImage21ConfigPreparer** and one-node **QwenImage21EditTextEncode** now default to `area` (~1MP references); `longest_edge` remains available. The Qwen-Image 2.1 example workflow now uses `area`.
 - **20261119** Added **MiniMax-H3-Image** support (`minimax_h3_image` route) — the **image** model of the MiniMax H3 family, not the H3 video model. `MinimaxH3ImageModelConfig_EditUtils` (`vae_unit=32`, empty template) + `MinimaxH3ImageConfigPreparer_EditUtils` (short-edge reference sizing 1024/2048, `scale_up` target multiplier, vision copy) + a `minimax_refs` routing branch in `EditTextEncode_EditUtils` + `MinimaxH3ImageOutputExtractor_EditUtils` + `MinimaxH3ImageEditApply_EditUtils` (model check, no patch). Requires a ComfyUI build with native H3-Image support. Working example: [minimax h3 image editutils example.json](workflows/minimax%20h3%20image%20editutils%20example.json). See [MiniMax-H3-Image](#minimax-h3-image).
 - **20261019** Added **MOSS-Image** reference-edit support: `MossImageModelConfig_EditUtils` (FLUX.2 VAE, `vae_unit=16`, Qwen3.5-VL prompt grounding) + `MossImageConfigPreparer_EditUtils` (16 px / center-fit / black-pad defaults) + `MossImageEditApply_EditUtils` — a Krea2-style **model patch** that appends clean reference tokens after the text on the 4-axis RoPE `r` axis at `t=0`, with an optional ai-toolkit-compatible `ref_kv_cache`. See [MOSS-Image](#moss-image).
 - **20261016** Added **FLUX.3 Klein** support (`flux3klein` route) with a **bounding-box editor**: the `Flux3Klein*` nodes plus a draw-your-layout canvas on `Flux3KleinBBox_EditUtils`. Draw a box on the reference, type its **id** and **desc**, and the node appends the FLUX.3 element table as a JSON array to the prompt — `generation` rows (`{id, bbox, desc}`) for layout, `editing` rows (`{id, from, src_bbox, tgt_bbox, desc}`) for keep/move/create/remove. Requires a ComfyUI build with FLUX.3 support. Working example: [flux3 editutils example.json](workflows/flux3%20editutils%20example.json).
@@ -371,8 +372,8 @@ EditUtils supports **Qwen-Image 2.1** editing with up to 3 references in the sim
 | Node | Purpose |
 |---|---|
 | `QwenImage21ModelConfig_EditUtils` | Model config (`qwen_image21` route, `vae_unit=16`). Empty instruction = built-in T2I template; custom instruction = custom system prompt. |
-| `QwenImage21ConfigPreparer_EditUtils` | Per-image config: `to_ref`, `ref_main_image`, `ref_longest_edge` (16-aligned), `ref_crop`, `mask`, `rope_x_offset / rope_y_offset`. Chain multiple nodes for multiple references. |
-| `QwenImage21EditTextEncode_EditUtils` | One-node simple path (image1–3), same outputs as `EditTextEncode_EditUtils`. |
+| `QwenImage21ConfigPreparer_EditUtils` | Per-image config: `to_ref`, `ref_main_image`, `ref_longest_edge` (16-aligned), `ref_resize_mode` (default `area`, ~1MP; `longest_edge` also available), `ref_crop`, `mask`, `rope_x_offset / rope_y_offset`. Chain multiple nodes for multiple references. |
+| `QwenImage21EditTextEncode_EditUtils` | One-node simple path (image1–3), same outputs as `EditTextEncode_EditUtils`; exposes `ref_resize_mode` (default `area`). |
 | `QwenImage21EditApply_EditUtils` | Optional model patch enabling per-reference ROPE offsets (regional editing). Connect only the model wire — offsets flow through the conditioning chain. |
 
 **Wiring** (see [edit utils qwen image 2.1 example.json](workflows/edit%20utils%20qwen%20image%202.1%20example.json)):
@@ -392,6 +393,7 @@ QwenImage21ModelConfig ──────────────────┴
 - Requires a ComfyUI build with upstream Qwen-Image 2.1 support (the `qwen_image21` model); on older builds the model won't load and the EditApply node passes the model through unchanged.
 - The main image's padded latent is the sampling start latent; use `pad_info → CropWithPadInfo_EditUtils` after decode to get the unpadded result (same flow as the Qwen 1.0 path).
 - The 2.1 VAE is RGBA-aware, so generations can carry an alpha channel. The raw alpha usually has faint low-value noise scattered over the transparent region — pipe `VAEDecode → AlphaNoiseFilter_EditUtils` to clean it into a proper cutout plus a mask.
+- Reference resizing defaults to `area` (~1MP) for Qwen-Image 2.1. Keep it enabled for editing: a `longest_edge=1024` reference that is already 1024 on its longest side is not resampled and can produce a grainy result.
 - `rope_x_offset / rope_y_offset` only take effect with `QwenImage21EditApply_EditUtils` in the graph; with all offsets at zero the model runs its native path (prefix KV cache unaffected).
 - Keep `to_vl` enabled on the Config Preparer — disabling it splices the reference after the text sequence, which is an untrained path.
 - Suggested starting point (as in the example workflow): Euler / Simple, 25 steps, CFG 1.0.

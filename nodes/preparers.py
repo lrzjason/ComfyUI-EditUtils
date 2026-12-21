@@ -614,7 +614,7 @@ class QwenImage21ConfigPreparer_EditUtils:
                 "ref_upscale": (s.upscale_methods, {"default": "lanczos", "tooltip": "Upscale method for reference image"}),
                 "to_vl": ("BOOLEAN", {"default": True, "tooltip": "Feed the resized reference to the Qwen3-VL text encoder and splice its latent at the vision slot. Keep enabled for trained behavior."}),
                 "mask": ("MASK", ),
-                "ref_resize_mode": (s.resize_modes, {"default": "longest_edge", "tooltip": "longest_edge: scale so the longest dimension equals ref_longest_edge. area: scale so total pixels equals ref_longest_edge squared."}),
+                "ref_resize_mode": (s.resize_modes, {"default": "area", "tooltip": "Qwen-Image 2.1 reference resize mode. area: scale so total pixels equals ref_longest_edge squared (~1MP, default/recommended). longest_edge: scale so the longest dimension equals ref_longest_edge."}),
                 "rope_x_offset": ("INT", {"default": 0, "min": 0, "max": 4096, "step": 16, "tooltip": "ROPE horizontal position offset in pixels (16-aligned, matching the VAE downscale). Shifts reference rightward on the canvas. Requires QwenImage21EditApply_EditUtils."}),
                 "rope_y_offset": ("INT", {"default": 0, "min": 0, "max": 4096, "step": 16, "tooltip": "ROPE vertical position offset in pixels (16-aligned, matching the VAE downscale). Shifts reference downward on the canvas. Requires QwenImage21EditApply_EditUtils."}),
                 "pad_mode": (s.pad_modes, {"default": "color", "tooltip": "How to fill the padding area when ref_crop == pad. color = solid pad_color, edge = replicate edge pixels, mirror = reflect content, border_mean = fill with the mean of the nearest edge pixels"}),
@@ -631,7 +631,7 @@ class QwenImage21ConfigPreparer_EditUtils:
     CATEGORY = "advanced/conditioning"
     def prepare_config(self, image, configs=None,
                 to_ref=True, ref_main_image=True, ref_longest_edge=1024, ref_crop="pad", ref_upscale="lanczos",
-                to_vl=True, mask=None, ref_resize_mode="longest_edge", rope_x_offset=0, rope_y_offset=0,
+                to_vl=True, mask=None, ref_resize_mode="area", rope_x_offset=0, rope_y_offset=0,
                 pad_mode="color", pad_color="white", pad_color_rgb="-", pad_noise=0.0
         ):
         if configs is None:

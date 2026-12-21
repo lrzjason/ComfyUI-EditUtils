@@ -6,6 +6,7 @@
 
 ## 更新日志
 
+- **20261221（v1.7.1）** 修复 **Qwen-Image 2.1** 参考图缩放：`ref_resize_mode=area` 的缩放系数写反，导致本来约 1MP（`1024²`）的目标面积可能把竖图参考图缩小；单节点编码器此前没有暴露缩放模式，参考图一直走 `longest_edge`，而最长边已经是 1024 的参考图不会被重采样，容易产生颗粒结果。**QwenImage21ConfigPreparer** 和单节点 **QwenImage21EditTextEncode** 现在默认使用 `area`（约 1MP 参考图）；`longest_edge` 仍可选。Qwen-Image 2.1 示例工作流也已改为 `area`。
 - **20261119** 新增 **MiniMax-H3-Image** 支持（`minimax_h3_image` 路由）—— 注意是 H3 家族的**图像**模型，不是 H3 视频模型。`MinimaxH3ImageModelConfig_EditUtils`（`vae_unit=32`、空模板）+ `MinimaxH3ImageConfigPreparer_EditUtils`（短边 1024/2048 参考图缩放、`scale_up` 目标倍数、vision 副本）+ `EditTextEncode_EditUtils` 的 `minimax_refs` 路由分支 + `MinimaxH3ImageOutputExtractor_EditUtils` + `MinimaxH3ImageEditApply_EditUtils`（模型校验，不打补丁）。需要 ComfyUI 已内置 H3-Image 支持。可运行示例：[minimax h3 image editutils example.json](workflows/minimax%20h3%20image%20editutils%20example.json)。详见 [MiniMax-H3-Image](#minimax-h3-image)。
 - **20261019** 新增 **MOSS-Image** 参考图编辑：`MossImageModelConfig_EditUtils`（FLUX.2 VAE、`vae_unit=16`、Qwen3.5-VL prompt grounding）+ `MossImageConfigPreparer_EditUtils`（16px / center-fit / 黑边默认）+ `MossImageEditApply_EditUtils` —— 与 Krea2 同形的**模型补丁**，把干净的参考 token 追加到 text 之后、放在 4 轴 RoPE 的 `r` 轴、以 `t=0` 调制，并内置与 ai-toolkit 兼容的 `ref_kv_cache`。详见 [MOSS-Image](#moss-image)。
 - **20261016** 新增 **FLUX.3 Klein** 支持（`flux3klein` 路由）以及 **bbox（bounding box）画布编辑器**：新增 `Flux3Klein*` 系列节点（画布独立为 `Flux3KleinBBox_EditUtils`）。在参考图上画框、填 **id** 与 **desc**，节点会把 FLUX.3 元素表以 JSON 数组追加到 prompt —— `generation` 行（`{id, bbox, desc}`）用于布局，`editing` 行（`{id, from, src_bbox, tgt_bbox, desc}`）用于 保留/移动/新建/删除。需要 ComfyUI 已支持 FLUX.3。可运行示例：[flux3 editutils example.json](workflows/flux3%20editutils%20example.json)。
@@ -370,8 +371,8 @@ EditUtils 支持 **Qwen-Image 2.1** 编辑：简易路径最多 3 张参考图�
 | 节点 | 用途 |
 |---|---|
 | `QwenImage21ModelConfig_EditUtils` | 模型配置（`qwen_image21` 路径，`vae_unit=16`）。instruction 留空 = 使用内置 T2I 模板；填写自定义 instruction = 使用自定义系统提示词。 |
-| `QwenImage21ConfigPreparer_EditUtils` | 单张图片的配置：`to_ref`、`ref_main_image`、`ref_longest_edge`（按 16 对齐）、`ref_crop`、`mask`、`rope_x_offset / rope_y_offset`。多张参考图时串联多个该节点。 |
-| `QwenImage21EditTextEncode_EditUtils` | 单节点简易路径（image1–3），输出与 `EditTextEncode_EditUtils` 相同。 |
+| `QwenImage21ConfigPreparer_EditUtils` | 单张图片的配置：`to_ref`、`ref_main_image`、`ref_longest_edge`（按 16 对齐）、`ref_resize_mode`（默认 `area`，约 1MP；`longest_edge` 也可选）、`ref_crop`、`mask`、`rope_x_offset / rope_y_offset`。多张参考图时串联多个该节点。 |
+| `QwenImage21EditTextEncode_EditUtils` | 单节点简易路径（image1–3），输出与 `EditTextEncode_EditUtils` 相同；提供 `ref_resize_mode`（默认 `area`）。 |
 | `QwenImage21EditApply_EditUtils` | 可选的模型补丁，启用按参考图独立的 ROPE 偏移（区域编辑）。只需连接 model 线 —— 偏移量通过 conditioning 链路传递。 |
 
 **连线方式**（见 [edit utils qwen image 2.1 example.json](workflows/edit%20utils%20qwen%20image%202.1%20example.json)）：
@@ -391,6 +392,7 @@ QwenImage21ModelConfig ──────────────────┴
 - 需要 ComfyUI 已支持上游的 Qwen-Image 2.1（`qwen_image21` 模型）；旧版本上模型无法加载，此时 EditApply 节点会原样透传模型。
 - 主图填充后的潜变量即为采样的起始潜变量；解码后请用 `pad_info → CropWithPadInfo_EditUtils` 去掉填充，得到未填充的结果（与 Qwen 1.0 路径的流程一致）。
 - 2.1 的 VAE 支持 RGBA，因此生成图可以带 alpha 通道。原始 alpha 通常在透明区域散布着低值噪点，建议接 `VAEDecode → AlphaNoiseFilter_EditUtils` 清理，得到干净的抠图与蒙版。
+- Qwen-Image 2.1 的参考图缩放默认使用 `area`（约 1MP）。编辑时建议保持该设置：`longest_edge=1024` 下最长边已经是 1024 的参考图不会被重采样，可能产生颗粒结果。
 - `rope_x_offset / rope_y_offset` 只有在图中有 `QwenImage21EditApply_EditUtils` 时才生效；偏移全为 0 时模型走原生路径（不影响 prefix KV cache）。
 - 请保持 Config Preparer 上的 `to_vl` 启用 —— 关闭后参考图会被拼接到文本序列之后，这是未经训练的分支。
 - 建议的起步参数（与示例工作流一致）：Euler / Simple，25 步，CFG 1.0。

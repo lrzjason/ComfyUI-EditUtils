@@ -142,6 +142,7 @@ class QwenImage21EditTextEncode_EditUtils:
                 "image3": ("IMAGE", ),
                 "ref_longest_edge": ("INT", {"default": 1024, "min": 16, "max": 4096, "step": 16, "tooltip": "Reference target size. Snapped to 16-pixel multiples."}),
                 "mask": ("MASK", ),
+                "ref_resize_mode": (["longest_edge", "area"], {"default": "area", "tooltip": "Qwen-Image 2.1 reference resize mode. area targets ref_longest_edge^2 pixels (~1MP, default/recommended); longest_edge is also available."}),
             }
         }
 
@@ -154,7 +155,7 @@ class QwenImage21EditTextEncode_EditUtils:
     def encode(self, clip, vae, prompt,
                image1=None, image2=None, image3=None,
                mask=None,
-               ref_longest_edge=1024):
+               ref_longest_edge=1024, ref_resize_mode="area"):
         # Prepare model config: default template is auto-built by the
         # QwenImage21 tokenizer (no custom system prompt).
         model_config = {
@@ -174,6 +175,7 @@ class QwenImage21EditTextEncode_EditUtils:
                 "to_ref": True,
                 "ref_main_image": True,  # First image is main by default
                 "ref_longest_edge": ref_longest_edge,
+                "ref_resize_mode": ref_resize_mode,
                 "ref_crop": "pad",
                 "ref_upscale": "lanczos",
                 "to_vl": True,
@@ -191,6 +193,7 @@ class QwenImage21EditTextEncode_EditUtils:
                 "to_ref": True,
                 "ref_main_image": False,
                 "ref_longest_edge": ref_longest_edge,
+                "ref_resize_mode": ref_resize_mode,
                 "ref_crop": "pad",
                 "ref_upscale": "lanczos",
                 "to_vl": True,
@@ -205,6 +208,7 @@ class QwenImage21EditTextEncode_EditUtils:
                 "to_ref": True,
                 "ref_main_image": False,
                 "ref_longest_edge": ref_longest_edge,
+                "ref_resize_mode": ref_resize_mode,
                 "ref_crop": "pad",
                 "ref_upscale": "lanczos",
                 "to_vl": True,

@@ -477,7 +477,7 @@
         "pad",
         "lanczos",
         true,
-        "longest_edge",
+        "area",
         0,
         0
       ],
@@ -488,7 +488,7 @@
         "ref_crop": "pad",
         "ref_upscale": "lanczos",
         "to_vl": true,
-        "ref_resize_mode": "longest_edge",
+        "ref_resize_mode": "area",
         "rope_x_offset": 0,
         "rope_y_offset": 0
       }
